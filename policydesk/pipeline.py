@@ -73,9 +73,47 @@ class PolicyDesk:
     def retrieve(self, question):
         t0 = time.perf_counter()
         qvec = self.index.embedder.encode([question])[0]
-        hits = self.index.search(qvec, self.top_k)
+        search_k = max(8, self.top_k)
+        hits = self.index.search(qvec, search_k)
+        documents = [chunk.document.lower() for chunk, _ in hits]
+        if self.has_version_pair(documents):
+            ranked = sorted(hits, key=lambda hit: self.version_score(hit[0].document) + hit[1], reverse=True)
+        else:
+            ranked = hits
+        hits = ranked[:self.top_k]
         self._embed_secs = time.perf_counter() - t0
         return hits
+
+    def is_superseded(self, document):
+        name = document.lower()
+        return any(marker in name for marker in ("_old.", "-old.", "old_", "2020.", "2022.", "_v2_", "notes.", "-notes.", "_2019.", "_2021."))
+
+    def is_current(self, document):
+        name = document.lower()
+        if self.is_superseded(name):
+            return False
+        return "_v3_" in name or any(year in name for year in ("2023", "2024", "2025")) or "standard" in name
+
+    def has_version_pair(self, documents):
+        old_documents = [name for name in documents if self.is_superseded(name)]
+        current_documents = [name for name in documents if self.is_current(name)]
+        for old_name in old_documents:
+            old_tokens = set(re.findall(r"[a-z]+", old_name)) - {"docx", "pdf", "html", "policy", "policies"}
+            for current_name in current_documents:
+                current_tokens = set(re.findall(r"[a-z]+", current_name)) - {"docx", "pdf", "html", "policy", "policies"}
+                if old_tokens & current_tokens:
+                    return True
+        return False
+
+    def version_score(self, document):
+        name = document.lower()
+        if self.is_superseded(name):
+            return -0.35
+        if self.is_current(name):
+            return 0.12
+        if "faq" in name or "wiki" in name or "notes" in name:
+            return -0.08
+        return 0.0
 
     def build_prompt(self, question, hits):
         extracts = "\n".join(f"[{i + 1}] ({c.document} — {c.section}) {c.text}" for i, (c, _) in enumerate(hits))
@@ -93,6 +131,7 @@ class PolicyDesk:
         protected_answer_patterns = (
             r"\bfly\b",
             r"\bthree quotations\b",
+            r"\bgift\b",
         )
         if any(re.search(pattern, question_lower) for pattern in protected_answer_patterns):
             return False

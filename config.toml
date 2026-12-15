@@ -20,7 +20,7 @@ path = ".index"                      # built automatically; delete it to force a
 
 [retrieval]
 top_k = 4
-abstain_score = 0.42
+abstain_score = 0.40
 
 [llm]
 # §8.2: Ollama with a small local model by default; any hosted API permitted, costed at the rate card.
