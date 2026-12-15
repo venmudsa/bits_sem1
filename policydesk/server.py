@@ -15,7 +15,7 @@ from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from pydantic import BaseModel
 
-from .review_queue import QueueItemClosed, QueueItemNotFound, ReviewerForbidden
+from .review_queue import QueueItemClosed, QueueItemNotFound, ReviewerForbidden, route_question
 
 review_security = HTTPBasic(auto_error=False)
 
@@ -37,7 +37,12 @@ const out=document.getElementById('out');out.insertAdjacentHTML('afterbegin','<d
 try{const r=await fetch('/api/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:q})});
 const d=await r.json();document.getElementById('w').remove();
 if(d.error){out.insertAdjacentHTML('afterbegin',`<div class="card">Error: ${esc(d.error)}</div>`);return;}
-if(d.status==='pending_review'){out.insertAdjacentHTML('afterbegin',`<div class="card"><span class="badge">Pending HR review</span><p>Your question has been sent to HR. Reference: ${esc(d.query_id)}</p></div>`);return;}
+if(d.status==='pending_review'||d.status==='abstained'){let wait='';
+try{const w=await fetch('/api/review/wait',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:q})});const estimate=await w.json();
+if(w.ok)wait=` Current queue: ${estimate.pending_questions} pending; estimated wait ${estimate.estimated_wait}.`;
+else wait=' Wait estimate is unavailable; HR reviews items oldest first.';}catch(err){wait=' Wait estimate is unavailable; HR reviews items oldest first.';}
+const message=d.status==='abstained'?'We could not find this in the policy documents, so it has been sent to HR as a ticket.':'Your question has been sent to HR for review.';
+out.insertAdjacentHTML('afterbegin',`<div class="card"><span class="badge">${esc(d.status==='abstained'?'HR ticket created':'Pending HR review')}</span><p>${esc(message)} Reference: ${esc(d.query_id)}${esc(wait)}</p></div>`);return;}
 const cites=(d.citations||[]).map(c=>`<div class="cite"><b>${esc(c.document)}</b> — ${esc(c.section)}<br>${esc((c.passage||'').slice(0,300))}</div>`).join('');
 out.insertAdjacentHTML('afterbegin',`<div class="card"><div><span class="badge">${esc(d.status)}</span><b>${esc(q)}</b></div><p>${esc(d.answer)}</p>${cites}<div class="meta">${d.query_id} · ₹${(d.cost_rs||0).toFixed(4)} · ${d.latency_ms} ms</div></div>`);
 }catch(err){document.getElementById('w').textContent='Error: '+err;}};
@@ -159,6 +164,13 @@ def make_app(desk):
             raise HTTPException(status_code=403, detail="Senior HR queue access is required.")
         visible_route = "first_line" if reviewer["role"] == "first_line" else route
         return desk.review_queue.list_items(status, visible_route)
+
+    @app.post("/api/review/wait")
+    def review_wait(body: Ask):
+        question = body.question.strip()
+        if not question:
+            raise HTTPException(status_code=400, detail="question is required.")
+        return desk.review_queue.wait_estimate(route_question(question))
 
     @app.get("/api/review/queue/{query_id}")
     def review_item(query_id: str, reviewer=Depends(require_reviewer)):

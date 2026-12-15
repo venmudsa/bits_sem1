@@ -45,7 +45,7 @@ python run.py                            # builds the index on first run, then h
 | `policydesk/llm.py` | Ollama (default) and OpenAI-compatible hosted backends |
 | `policydesk/cost.py` | Rate card and cost log (do not edit the rates) |
 | `policydesk/scoring.py` | Exactly how practice and holdout answers are scored |
-| `policydesk/server.py` | The FastAPI app: `/`, `/health`, `/api/ask` |
+| `policydesk/server.py` | Employee app, `/health`, `/api/ask`, and HR review endpoints |
 | `policydesk/review_queue.py` | Local SQLite review queue, role routing and audit trail |
 | `docs/RESPONSE_CONTRACT.md` | The response format faculty test against — keep it |
 | `docs/REVIEW_QUEUE.md` | Local reviewer credentials, workflow and limitations |

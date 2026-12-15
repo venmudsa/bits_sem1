@@ -39,6 +39,9 @@ transport security and production authentication.
 - The reviewer screen displays a source date/version when one is found in the cited passage
   or filename. Undated and potentially superseded sources receive a "Check version" warning;
   conflicting items show a conflict warning.
+- Employee responses include the current pending count and an approximate wait. The estimate
+  uses a conservative 20-question/day capacity and the memo's 4-hour location / 1-working-day
+  entitlement targets; it is an operational estimate, not a guarantee.
 - The employee page displays only that review is pending; it does not display the draft.
 - `POST /api/ask` keeps the faculty response contract, which includes the pending draft for
   evaluation. Treat this endpoint and `python run.py ask --json` as grading/development

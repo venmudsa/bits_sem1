@@ -85,6 +85,20 @@ class ReviewQueueTests(unittest.TestCase):
         self.assertEqual(len(warnings), 2)
         self.assertTrue(any("Conflicting sources" in warning for warning in warnings))
 
+    def test_wait_estimate_extends_when_backlog_exceeds_daily_capacity(self):
+        self.submit("q_one", "Where is the policy?")
+        self.assertEqual(
+            self.queue.wait_estimate("first_line")["estimated_wait"],
+            "about 4 working hours",
+        )
+        for index in range(2, 22):
+            self.submit(f"q_{index}", "Where is the policy?")
+
+        estimate = self.queue.wait_estimate("senior_hr")
+        self.assertEqual(estimate["pending_questions"], 21)
+        self.assertEqual(estimate["estimated_wait"], "about 2 working days")
+        self.assertTrue(estimate["over_daily_capacity"])
+
 
 if __name__ == "__main__":
     unittest.main()

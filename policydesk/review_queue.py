@@ -1,5 +1,6 @@
 """Local persistent HR review queue and reviewer audit trail."""
 import json
+import math
 import re
 import sqlite3
 from contextlib import contextmanager
@@ -138,6 +139,32 @@ class ReviewQueue:
         query += " ORDER BY created_at ASC, rowid ASC"
         with self._connect() as db:
             return [self._item(row) for row in db.execute(query, params).fetchall()]
+
+    def wait_estimate(self, route):
+        if route not in ("first_line", "senior_hr"):
+            raise ValueError(f"Unknown review route: {route}")
+        with self._connect() as db:
+            pending = db.execute(
+                "SELECT COUNT(*) FROM review_items WHERE status = 'pending'"
+            ).fetchone()[0]
+        extra_days = max(0, math.ceil((pending - 20) / 20))
+        target_hours = 4 if route == "first_line" else 8
+        estimated_hours = target_hours + extra_days * 8
+        if estimated_hours < 8:
+            estimate = f"about {estimated_hours} working hours"
+        elif estimated_hours % 8 == 0:
+            days = estimated_hours // 8
+            estimate = f"about {days} working " + ("day" if days == 1 else "days")
+        else:
+            days, hours = divmod(estimated_hours, 8)
+            estimate = f"about {days} working " + ("day" if days == 1 else "days")
+            estimate += f" and {hours} working hours"
+        return {
+            "route": route,
+            "pending_questions": pending,
+            "estimated_wait": estimate,
+            "over_daily_capacity": pending > 20,
+        }
 
     def get_item(self, query_id):
         with self._connect() as db:
