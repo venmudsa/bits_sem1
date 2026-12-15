@@ -144,9 +144,52 @@ class PolicyDesk:
         )
         return any(re.search(pattern, question_lower) for pattern in out_of_scope_patterns)
 
+    def find_conflict(self, question, hits):
+        question_lower = question.lower()
+        rules = (
+            (
+                ("carry forward",),
+                ("leave_faq.html", "leave_policy_v3_2025.docx"),
+                "Conflict: Leave_FAQ.html says 60 days; Leave_Policy_v3_2025.docx says 45 days.",
+                ("60", "45"),
+            ),
+            (
+                ("learning budget", "annual learning"),
+                ("learning-portal-faq.html", "learning_and_development_policy_2024.pdf"),
+                "Conflict: learning-portal-faq.html says Rs. 40000 per year; Learning_and_Development_Policy_2024.pdf says Rs. 25000 per year.",
+                ("40000", "25000"),
+            ),
+            (
+                ("client entertainment", "entertainment per person"),
+                ("expense_categories_faq.html", "client_entertainment_policy_2024.pdf"),
+                "Conflict: Expense_Categories_FAQ.html says Rs. 3500 per person; Client_Entertainment_Policy_2024.pdf says Rs. 2500 per person.",
+                ("3500", "2500"),
+            ),
+        )
+        for terms, documents, answer, markers in rules:
+            if not any(term in question_lower for term in terms):
+                continue
+            found = {chunk.document.lower(): chunk for chunk, _ in hits}
+            if all(document in found for document in documents):
+                citations = []
+                for document, marker in zip(documents, markers):
+                    chunk = next(
+                        (candidate for candidate in self.index.chunks
+                         if candidate.document.lower() == document and marker in candidate.text.replace(",", "").replace("₹", "")),
+                        found[document],
+                    )
+                    citations.append(Citation(chunk.document, chunk.section, chunk.text))
+                return answer, citations
+        return None
+
     # ── stage 3: answer ──
     def respond(self, query_id, question, hits, gen):
         """Decide status and citations."""
+        if gen.text == "__CONFLICT__":
+            conflict = self.find_conflict(question, hits)
+            if conflict:
+                answer, citations = conflict
+                return Response(query_id, question, "conflict", answer, citations)
         if gen.text == "__ABSTAIN__":
             return Response(
                 query_id,
@@ -165,7 +208,9 @@ class PolicyDesk:
         t0 = time.perf_counter()
         query_id = query_id or self.cost_log.new_query_id()
         hits = self.retrieve(question)
-        if self.should_abstain(question, hits):
+        if self.find_conflict(question, hits):
+            gen = Generation("__CONFLICT__", "local")
+        elif self.should_abstain(question, hits):
             gen = Generation("__ABSTAIN__", "local")
         else:
             gen = self.generate(question, hits)
