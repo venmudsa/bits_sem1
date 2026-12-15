@@ -5,17 +5,23 @@ tool produces something you use, change or throw away: code, tests, text, analys
 
 | # | Date | Tool | What I asked for (task brief) | What it produced | Decision | Why | Evidence (commit / file) |
 |---|---|---|---|---|---|---|---|
-| 1 | | | | | accepted / corrected / rejected | | |
-| 2 | | | | | | | |
+| 1 | 2026-12-15 | Copilot | Review the kit, assign the implementation sequence, and record the baseline review gates | Repository review, measured baseline summary, and review-gate template | corrected | Kept the evidence and adapted the gate text to this project; implementation remains to be performed and verified | AI_USE_LEDGER.md; reports/eval_20261215-083941.md |
 
 Decision definitions: **accepted**, used as produced; **corrected**, used after changes you made
 (say what); **rejected**, not used (say what was wrong, and how you found out).
 
 ## Review gates
 
-How do you check agent output before it is merged? Describe your gates here and keep them current
-(for example: run `python run.py eval` before and after; read every changed function; no merge if
-any behaviour class regresses).
+- Run `python run.py doctor` before and after setup or dependency changes.
+- Run `python run.py eval` before and after every behavior change.
+- Run `python run.py index` after corpus, chunking, embedding, or vector-store changes.
+- Read and explain every changed function before accepting agent output.
+- Do not merge a change that regresses an existing behaviour class without a documented reason.
+- Keep p95 cost per query at or below the Card 1 ceiling of ₹1.50 and p95 latency at or below 20 seconds.
+- Test `GET /health` and `POST /api/ask`, including the documented response contract.
+- Commit each completed implementation step separately and add a ledger row for the AI work.
+- Keep at least one rejected AI artifact with evidence from eval, cost, card, or code review.
+- Before submission, clone the repository into a fresh folder and confirm setup and evaluation work from scratch.
 
 ## The three entries that most changed my thinking
 
