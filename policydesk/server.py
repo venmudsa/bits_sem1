@@ -1,4 +1,4 @@
-"""Minimal FastAPI interface (Design Document v2.0 §8.2 — ungraded beyond usability for a five-minute demonstration).
+"""FastAPI employee interface and authenticated local HR review workflow.
 
   GET  /            the chat page
   GET  /health      {"status": "ok", ...}         — used by faculty scripts
@@ -6,9 +6,18 @@
 
 Faculty run the holdout questions through /api/ask, so keep it working.
 """
-from fastapi import FastAPI
+import os
+import secrets
+from typing import Optional
+
+from fastapi import Depends, FastAPI, HTTPException, status
 from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from pydantic import BaseModel
+
+from .review_queue import QueueItemClosed, QueueItemNotFound, ReviewerForbidden
+
+review_security = HTTPBasic(auto_error=False)
 
 PAGE = """<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>PolicyDesk</title><style>
@@ -28,14 +37,88 @@ const out=document.getElementById('out');out.insertAdjacentHTML('afterbegin','<d
 try{const r=await fetch('/api/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:q})});
 const d=await r.json();document.getElementById('w').remove();
 if(d.error){out.insertAdjacentHTML('afterbegin',`<div class="card">Error: ${esc(d.error)}</div>`);return;}
+if(d.status==='pending_review'){out.insertAdjacentHTML('afterbegin',`<div class="card"><span class="badge">Pending HR review</span><p>Your question has been sent to HR. Reference: ${esc(d.query_id)}</p></div>`);return;}
 const cites=(d.citations||[]).map(c=>`<div class="cite"><b>${esc(c.document)}</b> — ${esc(c.section)}<br>${esc((c.passage||'').slice(0,300))}</div>`).join('');
 out.insertAdjacentHTML('afterbegin',`<div class="card"><div><span class="badge">${esc(d.status)}</span><b>${esc(q)}</b></div><p>${esc(d.answer)}</p>${cites}<div class="meta">${d.query_id} · ₹${(d.cost_rs||0).toFixed(4)} · ${d.latency_ms} ms</div></div>`);
 }catch(err){document.getElementById('w').textContent='Error: '+err;}};
 </script></body></html>"""
 
+REVIEW_PAGE = """<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PolicyDesk HR Review</title><style>
+body{font-family:system-ui,Arial,sans-serif;max-width:900px;margin:32px auto;padding:0 16px;color:#222}
+h1{color:#1F4E5F}.item{border:1px solid #ccd9dd;border-radius:8px;padding:16px;margin:14px 0}
+.meta{color:#666;font-size:13px}.source{border-left:3px solid #ccd9dd;padding:8px;margin:8px 0}
+.warning{background:#fff4d6;border-left:3px solid #c98b00;padding:8px;margin:8px 0}
+textarea{box-sizing:border-box;width:100%;min-height:90px;padding:8px}button{margin:8px 8px 0 0;padding:8px 12px}
+</style></head><body><h1>HR review queue</h1><p>Pending items are shown oldest first. Entitlements and limits require senior HR.</p>
+<div id="queue">Loading…</div><script>
+const queue=document.getElementById('queue');
+async function call(path,method='GET',body){const options={method,headers:{'Content-Type':'application/json'}};
+if(body)options.body=JSON.stringify(body);const response=await fetch(path,options);
+const data=await response.json();if(!response.ok)throw Error(data.detail||'Request failed');return data;}
+function el(tag,text,className){const node=document.createElement(tag);node.textContent=text;if(className)node.className=className;return node;}
+async function load(){try{const items=await call('/api/review/queue');queue.replaceChildren();
+if(!items.length){queue.append(el('p','No pending reviews.'));return;}
+for(const item of items){const card=el('section','', 'item');
+card.append(el('div',item.route.replace('_',' ').toUpperCase()+' · '+item.query_id,'meta'));
+card.append(el('h3',item.question));card.append(el('p','Draft answer: '+item.draft_answer));
+for(const citation of item.citations){card.append(el('div',citation.document+' · Source date/version: '+(item.source_dates[citation.document]||'Undated')+' — '+citation.section+': '+citation.passage,'source'));}
+for(const warning of item.warnings){card.append(el('div',warning,'warning'));}
+const edit=document.createElement('textarea');edit.value=item.draft_answer;edit.setAttribute('aria-label','Edit draft answer');card.append(edit);
+const editButton=el('button','Save edit');editButton.onclick=async()=>{try{await call('/api/review/queue/'+encodeURIComponent(item.query_id)+'/edit','POST',{answer:edit.value});await load();}catch(e){alert(e.message);}};
+const approve=el('button','Approve');approve.onclick=async()=>{try{await call('/api/review/queue/'+encodeURIComponent(item.query_id)+'/approve','POST',{});await load();}catch(e){alert(e.message);}};
+const reject=el('button','Reject');reject.onclick=async()=>{const reason=prompt('Reason for rejection:');if(reason===null)return;
+try{await call('/api/review/queue/'+encodeURIComponent(item.query_id)+'/reject','POST',{reason});await load();}catch(e){alert(e.message);}};
+card.append(editButton,approve,reject);queue.append(card);}}
+catch(e){queue.replaceChildren(el('p','Could not load review queue: '+e.message));}}
+load();</script></body></html>"""
+
 
 class Ask(BaseModel):
     question: str
+
+
+class EditDraft(BaseModel):
+    answer: str
+
+
+class RejectDraft(BaseModel):
+    reason: str
+
+
+def require_reviewer(credentials: Optional[HTTPBasicCredentials] = Depends(review_security)):
+    configured = (
+        (os.environ.get("POLICYDESK_FIRST_LINE_USER"), os.environ.get("POLICYDESK_FIRST_LINE_PASSWORD"), "first_line"),
+        (os.environ.get("POLICYDESK_SENIOR_HR_USER"), os.environ.get("POLICYDESK_SENIOR_HR_PASSWORD"), "senior_hr"),
+    )
+    if any(not username or not password for username, password, _ in configured):
+        raise HTTPException(status_code=503, detail="Reviewer credentials are not configured in the environment.")
+    if configured[0][0] == configured[1][0]:
+        raise HTTPException(status_code=503, detail="Reviewer usernames must be distinct.")
+    if credentials is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Reviewer authentication required.",
+            headers={"WWW-Authenticate": "Basic"},
+        )
+    authenticated_role = None
+    for username, password, role in configured:
+        user_matches = secrets.compare_digest(credentials.username.encode("utf-8"), username.encode("utf-8"))
+        password_matches = secrets.compare_digest(credentials.password.encode("utf-8"), password.encode("utf-8"))
+        if user_matches and password_matches:
+            authenticated_role = role
+    if authenticated_role is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid reviewer credentials.",
+            headers={"WWW-Authenticate": "Basic"},
+        )
+    return {"username": credentials.username, "role": authenticated_role}
+
+
+def ensure_can_review(item, reviewer):
+    if item["route"] == "senior_hr" and reviewer["role"] != "senior_hr":
+        raise HTTPException(status_code=403, detail="This item requires a senior HR reviewer.")
 
 
 def make_app(desk):
@@ -44,6 +127,10 @@ def make_app(desk):
     @app.get("/", response_class=HTMLResponse)
     def page():
         return PAGE
+
+    @app.get("/review", response_class=HTMLResponse)
+    def review_page(reviewer=Depends(require_reviewer)):
+        return REVIEW_PAGE
 
     @app.get("/health")
     def health():
@@ -60,6 +147,81 @@ def make_app(desk):
             return desk.answer(q).to_dict()
         except Exception as e:  # report, do not crash the server
             return JSONResponse({"error": f"{type(e).__name__}: {e}"}, status_code=500)
+
+    @app.get("/api/review/queue")
+    def review_queue(status: str = "pending", route: Optional[str] = None,
+                     reviewer=Depends(require_reviewer)):
+        if status not in ("pending", "approved", "rejected"):
+            raise HTTPException(status_code=400, detail="status must be pending, approved, or rejected.")
+        if route not in (None, "first_line", "senior_hr"):
+            raise HTTPException(status_code=400, detail="route must be first_line or senior_hr.")
+        if reviewer["role"] == "first_line" and route == "senior_hr":
+            raise HTTPException(status_code=403, detail="Senior HR queue access is required.")
+        visible_route = "first_line" if reviewer["role"] == "first_line" else route
+        return desk.review_queue.list_items(status, visible_route)
+
+    @app.get("/api/review/queue/{query_id}")
+    def review_item(query_id: str, reviewer=Depends(require_reviewer)):
+        try:
+            item = desk.review_queue.get_item(query_id)
+        except QueueItemNotFound:
+            raise HTTPException(status_code=404, detail="Review item not found.") from None
+        ensure_can_review(item, reviewer)
+        return item
+
+    @app.get("/api/review/queue/{query_id}/audit")
+    def review_audit(query_id: str, reviewer=Depends(require_reviewer)):
+        try:
+            item = desk.review_queue.get_item(query_id)
+            ensure_can_review(item, reviewer)
+            return desk.review_queue.audit_events(query_id)
+        except QueueItemNotFound:
+            raise HTTPException(status_code=404, detail="Review item not found.") from None
+
+    @app.post("/api/review/queue/{query_id}/edit")
+    def edit_review_item(query_id: str, body: EditDraft, reviewer=Depends(require_reviewer)):
+        answer = body.answer.strip()
+        if not answer:
+            raise HTTPException(status_code=400, detail="Edited answer cannot be empty.")
+        try:
+            item = desk.review_queue.get_item(query_id)
+            ensure_can_review(item, reviewer)
+            return desk.review_queue.edit(query_id, reviewer["username"], reviewer["role"], answer)
+        except QueueItemNotFound:
+            raise HTTPException(status_code=404, detail="Review item not found.") from None
+        except QueueItemClosed:
+            raise HTTPException(status_code=409, detail="Review item is already closed.") from None
+        except ReviewerForbidden:
+            raise HTTPException(status_code=403, detail="This item requires a senior HR reviewer.") from None
+
+    @app.post("/api/review/queue/{query_id}/approve")
+    def approve_review_item(query_id: str, reviewer=Depends(require_reviewer)):
+        try:
+            item = desk.review_queue.get_item(query_id)
+            ensure_can_review(item, reviewer)
+            return desk.review_queue.decide(query_id, reviewer["username"], reviewer["role"], "approved")
+        except QueueItemNotFound:
+            raise HTTPException(status_code=404, detail="Review item not found.") from None
+        except QueueItemClosed:
+            raise HTTPException(status_code=409, detail="Review item is already closed.") from None
+        except ReviewerForbidden:
+            raise HTTPException(status_code=403, detail="This item requires a senior HR reviewer.") from None
+
+    @app.post("/api/review/queue/{query_id}/reject")
+    def reject_review_item(query_id: str, body: RejectDraft, reviewer=Depends(require_reviewer)):
+        reason = body.reason.strip()
+        if not reason:
+            raise HTTPException(status_code=400, detail="A rejection reason is required.")
+        try:
+            item = desk.review_queue.get_item(query_id)
+            ensure_can_review(item, reviewer)
+            return desk.review_queue.decide(query_id, reviewer["username"], reviewer["role"], "rejected", reason)
+        except QueueItemNotFound:
+            raise HTTPException(status_code=404, detail="Review item not found.") from None
+        except QueueItemClosed:
+            raise HTTPException(status_code=409, detail="Review item is already closed.") from None
+        except ReviewerForbidden:
+            raise HTTPException(status_code=403, detail="This item requires a senior HR reviewer.") from None
 
     return app
 

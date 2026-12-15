@@ -1,6 +1,7 @@
 # PolicyDesk starter kit — STL ZG686 Mini-Project I
 
-Built to Design Document v2.0, §5.1. A deliberately naive PolicyDesk that works from the first command:
+Built to Design Document v2.0, §5.1. The starter baseline works from the first command; the current
+implementation adds initial abstention, stale-version ranking, conflict surfacing, and a local HR review queue:
 
 - reads the DOCX, PDF and HTML files in the corpus folder; scanned PDFs are skipped and logged,
   and an optional OCR module reads them (Card 4 in particular)
@@ -11,9 +12,10 @@ Built to Design Document v2.0, §5.1. A deliberately naive PolicyDesk that works
 - runs the practice set and reports scores by behaviour class
 - starts from a single command and offers a minimal web interface (FastAPI)
 
-What it deliberately does **not** do: tell a superseded policy from a current one, detect conflicts,
-abstain, or enforce any card row (review queue, audit logging, caching, in-region handling, retention).
-See `docs/BASELINE_SCORES.md`. **The project is the gap between this baseline and your card.**
+The review queue is a local prototype, not a production identity or delivery system. See
+`docs/REVIEW_QUEUE.md` for reviewer setup and limitations. The initial version-ranking and conflict
+rules are deliberately narrow; use the practice evaluation and your card to validate any extension.
+See `docs/BASELINE_SCORES.md` for the original baseline. **The project is the gap between that baseline and your card.**
 
 **Full step-by-step instructions are in the Student Getting Started Guide** (`docs/`). The short version:
 
@@ -44,7 +46,9 @@ python run.py                            # builds the index on first run, then h
 | `policydesk/cost.py` | Rate card and cost log (do not edit the rates) |
 | `policydesk/scoring.py` | Exactly how practice and holdout answers are scored |
 | `policydesk/server.py` | The FastAPI app: `/`, `/health`, `/api/ask` |
+| `policydesk/review_queue.py` | Local SQLite review queue, role routing and audit trail |
 | `docs/RESPONSE_CONTRACT.md` | The response format faculty test against — keep it |
+| `docs/REVIEW_QUEUE.md` | Local reviewer credentials, workflow and limitations |
 | `docs/WHERE_TO_CHANGE.md` | Where in the code each kind of card requirement lives |
 | `docs/CODING_AGENT_PRIMER.md` | How to brief, gate and log your coding agents |
 | `docs/RATE_CARD.md` | The cost rate card |

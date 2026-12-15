@@ -1,6 +1,7 @@
 """Run a question bank through PolicyDesk and report scores by behaviour class and cost."""
 import csv
 import statistics
+import tempfile
 import time
 from pathlib import Path
 
@@ -19,14 +20,17 @@ def p95(xs):
 
 def run(questions_path, cfg, out_dir="reports"):
     from .pipeline import PolicyDesk
-    desk = PolicyDesk(cfg)
     rows = list(csv.DictReader(open(questions_path, encoding="utf-8")))
     results = []
-    for i, row in enumerate(rows, 1):
-        r = desk.answer(row["question"]).to_dict()
-        ok, why = score(row, r)
-        results.append((row, r, ok, why))
-        print(f"  [{i:>3}/{len(rows)}] {'PASS' if ok else 'fail'}  {row['id']:<5} {row['behaviour']:<10} {why}")
+    with tempfile.TemporaryDirectory(prefix="policydesk-eval-") as queue_dir:
+        eval_cfg = dict(cfg)
+        eval_cfg["review"] = dict(cfg.get("review", {}), database=str(Path(queue_dir) / "review_queue.sqlite3"))
+        desk = PolicyDesk(eval_cfg)
+        for i, row in enumerate(rows, 1):
+            r = desk.answer(row["question"]).to_dict()
+            ok, why = score(row, r)
+            results.append((row, r, ok, why))
+            print(f"  [{i:>3}/{len(rows)}] {'PASS' if ok else 'fail'}  {row['id']:<5} {row['behaviour']:<10} {why}")
 
     by = {c: [ok for row, _, ok, _ in results if row["behaviour"] == c] for c in CLASSES}
     costs = [r["cost_rs"] for _, r, _, _ in results]

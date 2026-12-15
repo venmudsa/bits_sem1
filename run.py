@@ -61,6 +61,8 @@ def main(argv=None):
         r = PolicyDesk(cfg).answer(a.question).to_dict()
         if a.json:
             print(json.dumps(r, indent=2, ensure_ascii=False))
+        elif r["status"] == "pending_review":
+            print(f"\nYour question is awaiting HR review. Reference: {r['query_id']}\n")
         else:
             print(f"\n[{r['status']}] {r['answer']}\n")
             for c in r["citations"]:

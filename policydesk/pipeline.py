@@ -1,17 +1,6 @@
-"""The PolicyDesk question-answering pipeline (Design Document v2.0 §5.1).
+"""PolicyDesk retrieval, draft generation, response shaping and HR queueing.
 
-    retrieve  ->  generate  ->  respond
-
-This is a deliberately NAIVE baseline. It:
-  * always answers (status "answered") — it never abstains;
-  * cites only the single best-matching passage;
-  * cannot tell a current policy from a superseded one;
-  * does not notice when two documents disagree;
-  * enforces none of your constraint card's rows.
-
-Closing the gap between this baseline and your card is the project.
-The response format (docs/RESPONSE_CONTRACT.md) must stay the same, because
-faculty run their holdout questions against it.
+The faculty response format in docs/RESPONSE_CONTRACT.md must remain unchanged.
 """
 import re
 import time
@@ -21,6 +10,7 @@ from . import config as cfgmod
 from . import index as idx
 from .cost import CostLog
 from .llm import Generation, make_llm
+from .review_queue import ReviewQueue, route_question
 
 STATUSES = ("answered", "abstained", "conflict", "pending_review")
 
@@ -57,7 +47,7 @@ Answer:"""
 
 
 class PolicyDesk:
-    def __init__(self, cfg=None):
+    def __init__(self, cfg=None, queue_enabled=True):
         self.cfg = cfg or cfgmod.load()
         folder = cfgmod.resolve(self.cfg, self.cfg["vector_store"]["path"])
         if not idx.exists(folder):
@@ -65,6 +55,8 @@ class PolicyDesk:
         self.index = idx.VectorIndex.load(folder, self.cfg)
         self.llm = make_llm(self.cfg)
         self.cost_log = CostLog(cfgmod.resolve(self.cfg, self.cfg["logs"]["cost_log"]))
+        queue_path = self.cfg.get("review", {}).get("database", "logs/review_queue.sqlite3")
+        self.review_queue = ReviewQueue(cfgmod.resolve(self.cfg, queue_path)) if queue_enabled else None
         self.top_k = self.cfg["retrieval"].get("top_k", 4)
         self.abstain_score = float(self.cfg["retrieval"].get("abstain_score", 0.42))
         self._embed_secs = 0.0
@@ -203,6 +195,29 @@ class PolicyDesk:
             citations.append(Citation(c.document, c.section, c.text))
         return Response(query_id, question, "answered", gen.text, citations)
 
+    def review_metadata(self, citations, source_status):
+        source_dates, warnings = {}, []
+        explicit_date_pattern = re.compile(
+            r"\b(?:effective|approved|issued|revised|dated)\s+(?:on\s+)?"
+            r"((?:\d{1,2}\s+[A-Za-z]+\s+|[A-Za-z]+\s+\d{1,2},?\s+)(?:19|20)\d{2})",
+            re.IGNORECASE,
+        )
+        for citation in citations:
+            doc = citation.document
+            date_match = explicit_date_pattern.search(citation.passage)
+            year_match = re.search(r"\b(?:19|20)\d{2}\b", doc)
+            source_date = date_match.group(1) if date_match else year_match.group(0) if year_match else None
+            if source_date:
+                source_dates[doc] = source_date
+            else:
+                source_dates[doc] = "Undated"
+                warnings.append(f"Check version: no date/version found for {doc}.")
+            if self.is_superseded(doc):
+                warnings.append(f"Check version: {doc} appears superseded.")
+        if source_status == "conflict":
+            warnings.append("Conflicting sources: verify both passages before approval.")
+        return source_dates, warnings
+
     # ── whole pipeline ──
     def answer(self, question, query_id=None):
         t0 = time.perf_counter()
@@ -216,9 +231,17 @@ class PolicyDesk:
             gen = self.generate(question, hits)
         resp = self.respond(query_id, question, hits, gen)
         assert resp.status in STATUSES, f"status must be one of {STATUSES}"
+        source_status = resp.status
+        if source_status in ("answered", "conflict"):
+            resp.status = "pending_review"
         # The query embedding runs on a local model, so it is costed per compute-minute (§8.1) as well.
         resp.cost_rs = self.cost_log.write(query_id, gen.model, gen.tokens_in, gen.tokens_out, 0, gen.local_secs + self._embed_secs)
         resp.latency_ms = int((time.perf_counter() - t0) * 1000)
+        if self.review_queue is not None:
+            source_dates, warnings = self.review_metadata(resp.citations, source_status)
+            self.review_queue.submit(
+                resp.to_dict(), route_question(question), source_status, source_dates, warnings
+            )
         return resp
 
 

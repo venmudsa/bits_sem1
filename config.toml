@@ -47,3 +47,6 @@ port = 8000
 [logs]
 cost_log = "logs/cost_log.csv"       # §8.1 required per-query log
 ingest_report = "logs/ingest_report.csv"
+
+[review]
+database = "logs/review_queue.sqlite3"
