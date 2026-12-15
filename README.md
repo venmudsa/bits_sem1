@@ -49,6 +49,7 @@ python run.py                            # builds the index on first run, then h
 | `policydesk/review_queue.py` | Local SQLite review queue, role routing and audit trail |
 | `docs/RESPONSE_CONTRACT.md` | The response format faculty test against — keep it |
 | `docs/REVIEW_QUEUE.md` | Local reviewer credentials, workflow and limitations |
+| `REVIEWER_GUIDE.md` | Reviewer handoff, setup, validation results, and implementation commits |
 | `docs/WHERE_TO_CHANGE.md` | Where in the code each kind of card requirement lives |
 | `docs/CODING_AGENT_PRIMER.md` | How to brief, gate and log your coding agents |
 | `docs/RATE_CARD.md` | The cost rate card |
