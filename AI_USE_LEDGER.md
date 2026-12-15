@@ -37,8 +37,19 @@ Decision definitions: **accepted**, used as produced; **corrected**, used after 
 
 ## The three entries that most changed my thinking
 
-Mark three rows by number at submission, with one paragraph each.
+1. **Row 3 —** I learned that improving one evaluation category is not enough if the
+   change harms unrelated questions. The first stale-document ranking improved stale
+   results but caused regressions elsewhere, so I narrowed it to paired policy families
+   and checked all behavior classes again. This changed how I judge retrieval changes:
+   they need to be evidence-based and measured against the whole practice set.
 
-1. Row __ —
-2. Row __ —
-3. Row __ —
+2. **Row 6 —** I learned to treat a plausible rule as a hypothesis, not a fact. The broad
+   earned-leave conflict rule also flagged the ordinary accrual question P02; the
+   evaluation exposed that false positive, so I rejected the rule and narrowed the match.
+   Keeping the rejected attempt in the ledger shows why testing counterexamples matters.
+
+3. **Row 9 —** I learned that a grading interface and an employee-facing workflow have
+   different responsibilities. The faculty contract must retain its response shape, but
+   employees should not receive a draft before HR approves it. The same-browser receipt
+   provides a way to deliver an approved answer without changing that contract, while
+   reminding me that a browser cookie is not proof of employee identity.
