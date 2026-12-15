@@ -219,7 +219,7 @@ class PolicyDesk:
         return source_dates, warnings
 
     # ── whole pipeline ──
-    def answer(self, question, query_id=None):
+    def answer(self, question, query_id=None, requester_id=None):
         t0 = time.perf_counter()
         query_id = query_id or self.cost_log.new_query_id()
         hits = self.retrieve(question)
@@ -240,7 +240,8 @@ class PolicyDesk:
         if self.review_queue is not None:
             source_dates, warnings = self.review_metadata(resp.citations, source_status)
             self.review_queue.submit(
-                resp.to_dict(), route_question(question), source_status, source_dates, warnings
+                resp.to_dict(), route_question(question), source_status, source_dates, warnings,
+                requester_id=requester_id,
             )
         return resp
 

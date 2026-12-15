@@ -1,9 +1,12 @@
+import hashlib
+import sqlite3
 import tempfile
 import unittest
 from pathlib import Path
 
 from policydesk.review_queue import (
     QueueItemClosed,
+    QueueItemNotFound,
     ReviewerForbidden,
     ReviewQueue,
     route_question,
@@ -98,6 +101,65 @@ class ReviewQueueTests(unittest.TestCase):
         self.assertEqual(estimate["pending_questions"], 21)
         self.assertEqual(estimate["estimated_wait"], "about 2 working days")
         self.assertTrue(estimate["over_daily_capacity"])
+
+    def test_requester_only_sees_answer_after_approval(self):
+        requester_id = hashlib.sha256(b"opaque-browser-token").hexdigest()
+        response = {
+            "query_id": "q_private",
+            "question": "Where is the policy?",
+            "answer": "Approved answer",
+            "citations": [{"document": "Policy.pdf", "section": "1", "passage": "Source"}],
+            "status": "pending_review",
+        }
+        self.queue.submit(response, "first_line", requester_id=requester_id)
+
+        pending = self.queue.employee_status("q_private", requester_id)
+        self.assertEqual(pending, {"query_id": "q_private", "status": "pending_review"})
+        with self.assertRaises(QueueItemNotFound):
+            self.queue.employee_status("q_private", hashlib.sha256(b"other-token").hexdigest())
+        self.assertNotIn("requester_id", self.queue.get_item("q_private"))
+
+        self.queue.decide("q_private", "reviewer-a", "first_line", "approved")
+        approved = self.queue.employee_status("q_private", requester_id)
+        self.assertEqual(approved["status"], "approved")
+        self.assertEqual(approved["answer"], "Approved answer")
+        self.assertEqual(approved["citations"][0]["document"], "Policy.pdf")
+
+    def test_rejection_does_not_expose_draft_answer(self):
+        requester_id = hashlib.sha256(b"opaque-browser-token").hexdigest()
+        self.queue.submit(
+            {
+                "query_id": "q_rejected",
+                "question": "Where is the policy?",
+                "answer": "Unapproved draft",
+                "citations": [{"document": "Policy.pdf", "section": "1", "passage": "Source"}],
+                "status": "pending_review",
+            },
+            "first_line",
+            requester_id=requester_id,
+        )
+        self.queue.decide("q_rejected", "reviewer-a", "first_line", "rejected", "Needs correction")
+
+        rejected = self.queue.employee_status("q_rejected", requester_id)
+        self.assertEqual(rejected["status"], "rejected")
+        self.assertNotIn("answer", rejected)
+        self.assertNotIn("citations", rejected)
+
+    def test_existing_queue_database_adds_requester_column(self):
+        database = Path(self.tempdir.name) / "existing.sqlite3"
+        with sqlite3.connect(database) as db:
+            db.execute(
+                """CREATE TABLE review_items (
+                    query_id TEXT PRIMARY KEY, question TEXT NOT NULL, draft_answer TEXT NOT NULL,
+                    citations_json TEXT NOT NULL, source_status TEXT NOT NULL, route TEXT NOT NULL,
+                    status TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+                )"""
+            )
+
+        ReviewQueue(database)
+        with sqlite3.connect(database) as db:
+            columns = {row[1] for row in db.execute("PRAGMA table_info(review_items)")}
+        self.assertIn("requester_id", columns)
 
 
 if __name__ == "__main__":

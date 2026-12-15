@@ -42,11 +42,18 @@ transport security and production authentication.
 - Employee responses include the current pending count and an approximate wait. The estimate
   uses a conservative 20-question/day capacity and the memo's 4-hour location / 1-working-day
   entitlement targets; it is an operational estimate, not a guarantee.
-- The employee page displays only that review is pending; it does not display the draft.
+- While review is pending, the employee page does not display the draft. It displays the
+  approved answer only after the employee checks status from the same browser.
+- Each browser receives a random, HTTP-only requester cookie, valid for 30 days. The queue
+  stores only a hash of this token. The same browser can use **Check HR status** to retrieve
+  the answer and citations after approval; a different browser or missing cookie receives
+  no request details.
+- This is a local prototype receipt, not employee identity verification. Clearing browser
+  cookies loses access to the receipt; no employee name or email is currently recorded.
 - `POST /api/ask` keeps the faculty response contract, which includes the pending draft for
   evaluation. Treat this endpoint and `python run.py ask --json` as grading/development
   interfaces, not as production employee delivery endpoints.
 
-The approval action records the decision but does not automatically send an answer to an
-employee. Reviewer usernames are local prototype identities; provision named HR accounts
-and stronger authentication before any real deployment.
+The approval action does not automatically push an answer; the employee must check status
+from the same browser. Reviewer usernames are local prototype identities; provision named HR
+accounts and stronger authentication before any real deployment.

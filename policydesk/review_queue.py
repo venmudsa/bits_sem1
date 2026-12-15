@@ -2,6 +2,7 @@
 import json
 import math
 import re
+import secrets
 import sqlite3
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -49,6 +50,7 @@ class ReviewQueue:
                     source_dates_json TEXT NOT NULL DEFAULT '{}',
                     warnings_json TEXT NOT NULL DEFAULT '[]',
                     source_status TEXT NOT NULL,
+                    requester_id TEXT,
                     route TEXT NOT NULL CHECK (route IN ('first_line', 'senior_hr')),
                     status TEXT NOT NULL DEFAULT 'pending'
                         CHECK (status IN ('pending', 'approved', 'rejected')),
@@ -72,6 +74,8 @@ class ReviewQueue:
                 db.execute("ALTER TABLE review_items ADD COLUMN source_dates_json TEXT NOT NULL DEFAULT '{}'")
             if "warnings_json" not in columns:
                 db.execute("ALTER TABLE review_items ADD COLUMN warnings_json TEXT NOT NULL DEFAULT '[]'")
+            if "requester_id" not in columns:
+                db.execute("ALTER TABLE review_items ADD COLUMN requester_id TEXT")
 
     @contextmanager
     def _connect(self):
@@ -95,16 +99,17 @@ class ReviewQueue:
         item["citations"] = json.loads(item.pop("citations_json"))
         item["source_dates"] = json.loads(item.pop("source_dates_json"))
         item["warnings"] = json.loads(item.pop("warnings_json"))
+        item.pop("requester_id", None)
         return item
 
-    def submit(self, response, route, source_status=None, source_dates=None, warnings=None):
+    def submit(self, response, route, source_status=None, source_dates=None, warnings=None, requester_id=None):
         now = self._now()
         with self._connect() as db:
             db.execute(
                 """INSERT INTO review_items
                    (query_id, question, draft_answer, citations_json, source_dates_json,
-                    warnings_json, source_status, route, status, created_at, updated_at)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)""",
+                    warnings_json, source_status, requester_id, route, status, created_at, updated_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)""",
                 (
                     response["query_id"],
                     response["question"],
@@ -113,6 +118,7 @@ class ReviewQueue:
                     json.dumps(source_dates or {}, ensure_ascii=False),
                     json.dumps(warnings or [], ensure_ascii=False),
                     source_status or response["status"],
+                    requester_id,
                     route,
                     now,
                     now,
@@ -172,6 +178,30 @@ class ReviewQueue:
         if row is None:
             raise QueueItemNotFound(query_id)
         return self._item(row)
+
+    def employee_status(self, query_id, requester_id):
+        with self._connect() as db:
+            row = db.execute(
+                "SELECT query_id, status, draft_answer, citations_json, requester_id "
+                "FROM review_items WHERE query_id = ?",
+                (query_id,),
+            ).fetchone()
+        if row is None or not row["requester_id"] or not secrets.compare_digest(row["requester_id"], requester_id):
+            raise QueueItemNotFound(query_id)
+        if row["status"] == "approved":
+            return {
+                "query_id": row["query_id"],
+                "status": "approved",
+                "answer": row["draft_answer"],
+                "citations": json.loads(row["citations_json"]),
+            }
+        if row["status"] == "rejected":
+            return {
+                "query_id": row["query_id"],
+                "status": "rejected",
+                "message": "HR could not approve this draft. Please contact HR.",
+            }
+        return {"query_id": row["query_id"], "status": "pending_review"}
 
     def audit_events(self, query_id):
         with self._connect() as db:
