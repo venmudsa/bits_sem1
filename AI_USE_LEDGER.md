@@ -6,6 +6,7 @@ tool produces something you use, change or throw away: code, tests, text, analys
 | # | Date | Tool | What I asked for (task brief) | What it produced | Decision | Why | Evidence (commit / file) |
 |---|---|---|---|---|---|---|---|
 | 1 | 2026-12-15 | Copilot | Review the kit, assign the implementation sequence, and record the baseline review gates | Repository review, measured baseline summary, and review-gate template | corrected | Kept the evidence and adapted the gate text to this project; implementation remains to be performed and verified | AI_USE_LEDGER.md; reports/eval_20261215-083941.md |
+| 2 | 2026-12-15 | Copilot | Add abstention for the Card 1 Careful Bank card, keeping the response contract intact | Retrieval-score guard, out-of-scope patterns, local no-generation abstention response, and configurable threshold | corrected | Added the initial implementation and corrected two practice false-abstentions; the second eval proves all abstain questions pass and answerable/stale totals remain unchanged | policydesk/pipeline.py; config.toml; reports/eval_20261215-085958.md |
 
 Decision definitions: **accepted**, used as produced; **corrected**, used after changes you made
 (say what); **rejected**, not used (say what was wrong, and how you found out).

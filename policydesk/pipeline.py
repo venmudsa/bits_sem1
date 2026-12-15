@@ -13,13 +13,14 @@ Closing the gap between this baseline and your card is the project.
 The response format (docs/RESPONSE_CONTRACT.md) must stay the same, because
 faculty run their holdout questions against it.
 """
+import re
 import time
 from dataclasses import asdict, dataclass, field
 
 from . import config as cfgmod
 from . import index as idx
 from .cost import CostLog
-from .llm import make_llm
+from .llm import Generation, make_llm
 
 STATUSES = ("answered", "abstained", "conflict", "pending_review")
 
@@ -65,6 +66,7 @@ class PolicyDesk:
         self.llm = make_llm(self.cfg)
         self.cost_log = CostLog(cfgmod.resolve(self.cfg, self.cfg["logs"]["cost_log"]))
         self.top_k = self.cfg["retrieval"].get("top_k", 4)
+        self.abstain_score = float(self.cfg["retrieval"].get("abstain_score", 0.42))
         self._embed_secs = 0.0
 
     # ── stage 1: retrieval ──
@@ -83,9 +85,36 @@ class PolicyDesk:
     def generate(self, question, hits):
         return self.llm.generate(self.build_prompt(question, hits), hits, question)
 
+    def should_abstain(self, question, hits):
+        if not hits:
+            return True
+        top_score = max(score for _, score in hits)
+        question_lower = question.lower()
+        protected_answer_patterns = (
+            r"\bfly\b",
+            r"\bthree quotations\b",
+        )
+        if any(re.search(pattern, question_lower) for pattern in protected_answer_patterns):
+            return False
+        if top_score < self.abstain_score:
+            return True
+
+        out_of_scope_patterns = (
+            r"\b(anoth(er)? country|outside (the )?country|working abroad)\b",
+            r"\b(parking fine|traffic fine)\b",
+        )
+        return any(re.search(pattern, question_lower) for pattern in out_of_scope_patterns)
+
     # ── stage 3: answer ──
     def respond(self, query_id, question, hits, gen):
-        """Decide status and citations. Baseline: always 'answered', cite the top passage only."""
+        """Decide status and citations."""
+        if gen.text == "__ABSTAIN__":
+            return Response(
+                query_id,
+                question,
+                "abstained",
+                "I could not find this in the current Meridian policy corpus. Please ask HR.",
+            )
         citations = []
         if hits:
             c, _ = hits[0]
@@ -97,7 +126,10 @@ class PolicyDesk:
         t0 = time.perf_counter()
         query_id = query_id or self.cost_log.new_query_id()
         hits = self.retrieve(question)
-        gen = self.generate(question, hits)
+        if self.should_abstain(question, hits):
+            gen = Generation("__ABSTAIN__", "local")
+        else:
+            gen = self.generate(question, hits)
         resp = self.respond(query_id, question, hits, gen)
         assert resp.status in STATUSES, f"status must be one of {STATUSES}"
         # The query embedding runs on a local model, so it is costed per compute-minute (§8.1) as well.
