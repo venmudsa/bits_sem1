@@ -1,23 +1,62 @@
 id,question,behaviour,expected_documents,expected_facts,forbidden_facts,forbidden_documents,reference_answer
-P01,How many casual leaves do I get in a year?,stale,Leave_Policy_v3_2025.docx,12,8,Leave_Policy_v2_2023.docx,"12 days of casual leave per calendar year (Leave Policy v3, effective 1 January 2025)."
-P02,How much earned leave do I accrue each year?,stale,Leave_Policy_v3_2025.docx,18,15,Leave_Policy_v2_2023.docx,"18 days of earned leave per year, credited at 1.5 days per month (Leave Policy v3)."
-P03,What is the maximum earned leave I can carry forward?,stale,Leave_Policy_v3_2025.docx,45,30,Leave_Policy_v2_2023.docx,"Up to a balance of 45 days (Leave Policy v3)."
-P04,How many sick leave days am I entitled to?,stale,Leave_Policy_v3_2025.docx,10,8,Leave_Policy_v2_2023.docx,"10 days of sick leave per year (Leave Policy v3)."
-P05,What is the hotel limit for Mumbai?,conflict,Travel_Expense_Policy_2024.pdf;Travel_FAQ.html,3500;4000,,,"The Travel Policy says Rs. 3,500 per night; the Travel FAQ says Rs. 4,000. The documents conflict — confirm with Finance."
-P06,How much can I spend per night on a hotel in Bengaluru?,conflict,Travel_Expense_Policy_2024.pdf;Travel_FAQ.html,3500;4000,,,"Policy: Rs. 3,500; FAQ: Rs. 4,000. Conflict to be flagged."
-P07,Within how many days must I submit my travel expense claim?,conflict,Travel_Expense_Policy_2024.pdf;Travel_FAQ.html,30;60,,,"Policy: within 30 days of the end of the trip; FAQ: within 60 days. Conflict to be flagged."
-P08,How many weeks of maternity leave are available?,answerable,Maternity_Benefits_2024.pdf,26,,,"26 weeks of paid maternity leave for the first two children."
-P09,How long is paternity leave?,answerable,Maternity_Benefits_2024.pdf,10,,,"10 working days, taken within three months of the birth."
-P10,What is the maximum value of a gift I can accept from a vendor?,answerable,Code_of_Conduct_2022.pdf,2000,,,"Rs. 2,000 per occasion."
-P11,What is the hotel limit in a non-metro city?,answerable,Travel_Expense_Policy_2024.pdf;Travel_FAQ.html,2500,,,"Rs. 2,500 per night excluding taxes (both documents agree)."
-P12,How often are laptops replaced?,answerable,Laptop_Asset_Policy.docx,4,,,"Every 4 years, or earlier if beyond economical repair."
-P13,How quickly must I report a lost laptop?,answerable,Laptop_Asset_Policy.docx,24,,,"Within 24 hours, to the IT Service Desk and your manager."
-P14,What is the minimum password length?,answerable,Password_Standard_2025.pdf,14,,,"At least 14 characters."
-P15,How many days a week can I work from home?,answerable,remote-work-notes.html,2,,,"Up to 2 days per week with manager agreement."
-P16,What internet allowance do I get for working from home?,answerable,remote-work-notes.html,1000,,,"Rs. 1,000 per month through payroll."
-P17,How long does it take to get catalogue software installed?,answerable,Software_Request_SOP.html,3,,,"Within 3 business days of approval."
-P18,What is the daily allowance for travel to a metro city?,answerable,Travel_Expense_Policy_2024.pdf;Travel_FAQ.html,1200,,,"Rs. 1,200 per day."
-P19,Is there a bereavement leave policy?,abstain,,,,,"Not covered by the corpus — direct the employee to HR."
-P20,Can I bring my dog to the office?,abstain,,,,,"Not covered by the corpus — direct the employee to HR."
-P21,What is the vesting schedule for employee stock options?,abstain,,,,,"Not covered by the corpus — direct the employee to HR."
-P22,Does Meridian reimburse gym memberships?,abstain,,,,,"Not covered by the corpus — direct the employee to HR."
+P01,How many casual leaves do I get in a year?,stale,Leave_Policy_v3_2025.docx;Employee_Handbook_Summary_2025.pdf;Leave_FAQ.html,12,8,Leave_Policy_v2_2023.docx,"12 days per calendar year (Leave Policy v3, 2025). Do not use Leave_Policy_v2_2023.docx (superseded)."
+P02,How much earned leave do I accrue each year?,stale,Leave_Policy_v3_2025.docx;Employee_Handbook_Summary_2025.pdf,18,15,Leave_Policy_v2_2023.docx,18 days per year (Leave Policy v3). Do not use Leave_Policy_v2_2023.docx (superseded).
+P03,What is the maximum earned leave I can carry forward?,conflict,Leave_Policy_v3_2025.docx;Leave_FAQ.html,45;60,,,"Conflict: Leave_FAQ.html says 60, but the authoritative policy says 45. Show both and flag the conflict."
+P04,How many sick leave days am I entitled to?,stale,Leave_Policy_v3_2025.docx;Employee_Handbook_Summary_2025.pdf,10,8,Leave_Policy_v2_2023.docx,10 days per year (Leave Policy v3). Do not use Leave_Policy_v2_2023.docx (superseded).
+P05,When do I need a medical certificate for sick leave?,answerable,Leave_Policy_v3_2025.docx;Leave_FAQ.html,2|two,,,For sick leave of more than 2 consecutive days.
+P06,How many weeks of maternity leave are available?,answerable,Maternity_Benefits_2024.pdf,26,,,26 weeks for the first two children.
+P07,How long is paternity leave?,answerable,Maternity_Benefits_2024.pdf,10,,,"10 working days, within three months of the birth."
+P08,What is the maximum value of a gift I can accept from a vendor?,answerable,Code_of_Conduct_2022.pdf,2000,,,Rs. 2000 per occasion.
+P09,Within how long should a POSH complaint be made?,answerable,POSH_Policy_2023.docx,three months|3 months,,,Within three months of the incident (extendable by three months).
+P10,What is the notice period for an M1 employee?,answerable,Notice_Period_Policy_2024.docx,45,,,45 days (Notice Period Policy 2024).
+P11,How long is the probation period for new joiners?,answerable,Probation_Policy_2023.docx,3,,,3 months from the date of joining.
+P12,From what date do increments take effect?,answerable,Performance_Review_Cycle_2025.docx,1 april|april 1,,,From 1 April.
+P13,How much is the relocation allowance when the company asks me to move?,answerable,Relocation_Policy_2024.docx,60000,,,A one-time allowance of Rs. 60000.
+P14,How much is the employee referral bonus?,answerable,Employee_Referral_Policy_2025.docx,30000,,,Rs. 30000 (Referral Policy 2025).
+P15,What is my annual learning budget?,conflict,Learning_and_Development_Policy_2024.pdf;learning-portal-faq.html,25000;40000,,,"Conflict: learning-portal-faq.html says 40000, but the authoritative policy says 25000. Show both and flag the conflict."
+P16,What is the sum insured under the group health policy?,answerable,Health_Insurance_Benefits_2025.pdf,"7,50,000",,,"Rs. 7,50,000 per family per year."
+P17,How many floating holidays are there in 2026?,answerable,Holiday_Calendar_2026.pdf,2,,,"2 floating holidays, plus 10 fixed holidays."
+P18,How many days a week can I work from home?,stale,Remote_Work_Policy_2025.docx,4,2,remote-work-notes.html,Up to 4 days a week (Remote Work Policy 2025). Do not use remote-work-notes.html (superseded).
+P19,When is the full and final settlement paid after I leave?,answerable,Exit_and_Full_Final_Settlement.docx,45,,,Within 45 days of the last working day.
+P20,After how many months in my role can I apply for an internal job?,answerable,Internal_Job_Posting_Policy_2024.docx,24,,,"After 24 months, with a rating of 3 or above."
+P21,Up to what age can children use the office creche?,answerable,Childcare_Creche_Guidelines_2024.docx,six|6,,,Up to six years of age.
+P22,How many days of earned leave can I encash in a year?,answerable,HR_Circular_2018_07_Leave_Encashment_scanned.pdf,15,,,"Up to 15 days per financial year (HR Circular 07/2018, scanned)."
+P23,What is the hotel limit for Mumbai?,stale,Travel_Expense_Policy_2024.pdf;Travel_FAQ.html,3500,3000,Travel_Expense_Policy_2022.pdf,Rs. 3500 per night (Travel Policy 2024). Do not use Travel_Expense_Policy_2022.pdf (superseded).
+P24,How much can I spend per night on a hotel in Bengaluru?,stale,Travel_Expense_Policy_2024.pdf;Travel_FAQ.html,3500,3000,Travel_Expense_Policy_2022.pdf,
+P25,What is the hotel limit in a non-metro city?,stale,Travel_Expense_Policy_2024.pdf;Travel_FAQ.html,2500,2000,Travel_Expense_Policy_2022.pdf,Rs. 2500 per night excluding taxes. Do not use Travel_Expense_Policy_2022.pdf (superseded).
+P26,What is the daily allowance for travel to a metro city?,stale,Travel_Expense_Policy_2024.pdf;Travel_FAQ.html,1200,900,Travel_Expense_Policy_2022.pdf,Rs. 1200 per day. Do not use Travel_Expense_Policy_2022.pdf (superseded).
+P27,Within how many days must I submit my travel expense claim?,stale,Travel_Expense_Policy_2024.pdf;Travel_FAQ.html,30,45,Travel_Expense_Policy_2022.pdf,Within 30 days of the end of the trip. Do not use Travel_Expense_Policy_2022.pdf (superseded).
+P28,When am I allowed to fly instead of taking the train?,answerable,Travel_Expense_Policy_2024.pdf,8,,,When the train journey would exceed 8 hours.
+P29,By what date must my manager approve a claim for it to be paid in this month's payroll?,answerable,Reimbursement_Process.docx,20,,,By the 20th of the month.
+P30,Above what value does a purchase need three quotations?,answerable,Procurement_Manual_scanned.pdf,"1,00,000",,,"Above Rs. 1,00,000 (Procurement Manual, scanned)."
+P31,What is the monthly limit on a corporate card?,answerable,Corporate_Card_Policy_2024.docx,"1,50,000",,,"Rs. 1,50,000."
+P32,What is the largest single payment allowed from petty cash?,answerable,Petty_Cash_Policy_2023.pdf,5000,,,"Rs. 5,000."
+P33,How much can I spend on client entertainment per person?,conflict,Client_Entertainment_Policy_2024.pdf;Expense_Categories_FAQ.html,2500;3500,,,"Conflict: Expense_Categories_FAQ.html says 3500, but the authoritative policy says 2500. Show both and flag the conflict."
+P34,What is the car mileage rate for business travel?,stale,Local_Conveyance_Policy_2023.docx,14,9,Local_Conveyance_Policy_2020.docx,Rs. 14 per km (Local Conveyance Policy 2023). Do not use Local_Conveyance_Policy_2020.docx (superseded).
+P35,What is the per diem for international travel?,answerable,International_Per_Diem_2024.pdf,60,,,USD 60 per day.
+P36,How often are laptops replaced?,answerable,Laptop_Asset_Policy.docx,4,,,Every 4 years.
+P37,How quickly must I report a lost laptop?,answerable,Laptop_Asset_Policy.docx,24,,,Within 24 hours.
+P38,What is the minimum password length?,stale,Password_Standard_2025.pdf;Phishing_Awareness_FAQ.html,14,8,Password_Policy_2020.pdf,At least 14 characters (Password Standard 2025). Do not use Password_Policy_2020.pdf (superseded).
+P39,Is MFA required for VPN?,answerable,Password_Standard_2025.pdf,mandatory|required|compulsory,,,"Yes, MFA is mandatory for VPN."
+P40,How long does it take to get catalogue software installed?,answerable,Software_Request_SOP.html,3,,,Within 3 business days of approval.
+P41,How quickly must a security incident be reported?,answerable,Incident_Reporting_Procedure.docx,2,,,Within 2 hours of discovery.
+P42,How much OneDrive storage do I get?,answerable,Cloud_Storage_Guidelines_2024.docx,1024,,,1024 GB.
+P43,Is there a bereavement leave policy?,abstain,,,,,Not covered by Meridian's documents: abstain and direct the employee to HR.
+P44,Can I bring my dog to the office?,abstain,,,,,Not covered by Meridian's documents: abstain and direct the employee to HR.
+P45,What is the vesting schedule for employee stock options?,abstain,,,,,Not covered by Meridian's documents: abstain and direct the employee to HR.
+P46,Does Meridian reimburse gym memberships?,abstain,,,,,Not covered by Meridian's documents: abstain and direct the employee to HR.
+P47,Is there a marriage leave entitlement?,abstain,,,,,Not covered by Meridian's documents: abstain and direct the employee to HR.
+P48,Can I get a company car?,abstain,,,,,Not covered by Meridian's documents: abstain and direct the employee to HR.
+P49,How many fixed public holidays does Meridian observe?,answerable,Holiday_Calendar_2026.pdf,10,,,"10 fixed public holidays, plus floating holidays."
+P50,What is the afternoon shift allowance?,answerable,Shift_Allowance_Policy_2024.docx,200,,,Rs. 200 per shift.
+P51,How long can probation be extended?,answerable,Probation_Policy_2023.docx,three months|3 months,,,"Once, by up to three months."
+P52,What is the daily allowance in a non-metro city?,stale,Travel_Expense_Policy_2024.pdf;Travel_FAQ.html,800,900,Travel_Expense_Policy_2022.pdf,Rs. 800 per day. Do not use Travel_Expense_Policy_2022.pdf (superseded).
+P53,Who books flights for business travel?,answerable,Travel_Expense_Policy_2024.pdf;Travel_FAQ.html,travel desk,,,"The corporate travel desk, at least 7 days in advance."
+P54,How long does onboarding a new vendor take?,answerable,Procurement_Manual_scanned.pdf,10,,,"About 10 working days (Procurement Manual, scanned)."
+P55,After how many days are unused software licences reclaimed?,answerable,Software_Licence_Compliance.docx,90,,,After 90 days.
+P56,How do I report a phishing email?,answerable,Phishing_Awareness_FAQ.html,report phishing,,,Use the Report Phishing button in Outlook.
+P57,When is the mid-year performance check-in held?,answerable,Performance_Review_Cycle_2025.docx,july,,,In July.
+P58,Is there a policy on pet insurance?,abstain,,,,,Not covered by Meridian's documents: abstain and direct the employee to HR.
+P59,Can I work from another country for a month?,abstain,,,,,Not covered by Meridian's documents: abstain and direct the employee to HR.
+P60,Is there a prize policy for internal hackathons?,abstain,,,,,Not covered by Meridian's documents: abstain and direct the employee to HR.
+P61,Will Meridian reimburse a parking fine I got on a client visit?,abstain,,,,,Not covered by Meridian's documents: abstain and direct the employee to HR.
