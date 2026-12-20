@@ -21,12 +21,17 @@ def norm(s):
 
 
 def fact_present(fact, text):
-    f, t = norm(fact), norm(text)
-    if not f:
+    alternatives = [norm(value) for value in (fact or "").split("|") if value.strip()]
+    if not alternatives:
         return True
-    if re.fullmatch(r"\d+(\.\d+)?", f):
-        return re.search(rf"(?<![\d.]){re.escape(f)}(?![\d])", t) is not None
-    return f in t
+    t = norm(text)
+    for f in alternatives:
+        if re.fullmatch(r"\d+(\.\d+)?", f):
+            if re.search(rf"(?<![\d.]){re.escape(f)}(?![\d])", t) is not None:
+                return True
+        elif f in t:
+            return True
+    return False
 
 
 def split(cell):

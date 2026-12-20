@@ -78,13 +78,13 @@ class PolicyDesk:
 
     def is_superseded(self, document):
         name = document.lower()
-        return any(marker in name for marker in ("_old.", "-old.", "old_", "2020.", "2022.", "_v2_", "notes.", "-notes.", "_2019.", "_2021."))
+        return any(marker in name for marker in ("_old.", "-old.", "old_", "2020.", "2022.", "_v2_", "notes.", "-notes.", "_2019.", "_2021.", "-2021."))
 
     def is_current(self, document):
         name = document.lower()
         if self.is_superseded(name):
             return False
-        return "_v3_" in name or any(year in name for year in ("2023", "2024", "2025")) or "standard" in name
+        return "_v3_" in name or any(year in name for year in ("2023", "2024", "2025", "2026")) or "standard" in name
 
     def has_version_pair(self, documents):
         old_documents = [name for name in documents if self.is_superseded(name)]
